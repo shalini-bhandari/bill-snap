@@ -4,6 +4,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-flash-latest"
     BETA_ACCESS_CODE: str = ""
+    DATABASE_URL: str = "postgresql+psycopg://shalini@localhost:5432/bill_snap"
 
     FRONTEND_URLS: str = (
         "http://localhost:5173,"
