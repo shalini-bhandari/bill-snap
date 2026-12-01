@@ -6,6 +6,7 @@ from app.rate_limiter import limiter
 from app.routes.bills import router as bills_router
 from app.config import settings
 from app.routes.auth import router as auth_router
+from app.routes.receipts import router as receipts_router
 
 app = FastAPI(
     title="Bill Snap API",
@@ -31,6 +32,7 @@ app.add_middleware(
 
 app.include_router(bills_router)
 app.include_router(auth_router)
+app.include_router(receipts_router)
 
 @app.get("/")
 def root() :

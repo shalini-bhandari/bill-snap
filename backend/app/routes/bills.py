@@ -5,7 +5,7 @@ from PIL import Image, UnidentifiedImageError
 from app.services.image_service import preprocess_image
 from app.services.quality_service import get_image_quality
 from app.services.gemini_service import analyze_image_with_gemini
-from app.security import verify_beta_access
+from app.security import get_current_user
 from app.rate_limiter import limiter
 
 router = APIRouter(prefix="/api/bills", tags=["Bills"])
@@ -20,7 +20,7 @@ ALLOWED_FORMATS = {
 }
 
 
-@router.post("/analyze", dependencies=[Depends(verify_beta_access)])
+@router.post("/analyze", dependencies=[Depends(get_current_user)])
 @limiter.limit("5/minute")
 async def analyze_bill(request: Request, file: UploadFile = File(...)):
 

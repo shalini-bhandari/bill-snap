@@ -1,4 +1,4 @@
-function Header() {
+function Header({ onLogout }) {
   return (
     <header className="header">
       <div className="brand">
@@ -9,6 +9,16 @@ function Header() {
       <div className="header-label">
         YOUR PERSONAL EXPENSE ASSISTANT
       </div>
+
+      {onLogout && (
+        <button
+          type="button"
+          className="logout-button"
+          onClick={onLogout}
+        >
+          Log out
+        </button>
+      )}
     </header>
   );
 }

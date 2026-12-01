@@ -2,51 +2,98 @@ import { useEffect, useState } from "react";
 import Header from "./components/Header";
 import UploadSection from "./components/UploadSection";
 import RecentBills from "./components/RecentBills";
-import { getAllBills, saveBill, deleteBill } from "./db/billDB";
 import "./App.css";
+import Auth from "./components/Auth";
+import { apiRequest } from "./api";
 
 function App() {
   const [bills, setBills] = useState([]);
   const [loadingBills, setLoadingBills] = useState(true);
   const [storageError, setStorageError] = useState("");
+  const [user, setUser] = useState(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
 
   // Load previously saved bills when the app starts
   useEffect(() => {
+    if(!user) {
+      setBills([]);
+      setLoadingBills(false);
+      return;
+    }
     async function loadBills() {
+      setLoadingBills(true);
       try {
-        const savedBills = await getAllBills();
+        const savedBills = await apiRequest("/api/receipts/");
         setBills(savedBills);
+        setStorageError("");
       } catch (error) {
         console.error("Unable to load saved bills:", error);
-        setStorageError("Unable to load your saved bills.");
+        setStorageError(error.message || "Unable to load your receipts.");
       } finally {
         setLoadingBills(false);
       }
     }
 
     loadBills();
+  }, [user]);
+
+  useEffect(() => {
+    async function checkAuthentication() {
+      const token = sessionStorage.getItem("billSnapAccessToken");
+
+      if(!token) {
+        setCheckingAuth(false);
+        return;
+      }
+      try{
+        const currentUser = await apiRequest("/api/auth/me");
+        setUser(currentUser);
+      } catch(error) {
+        sessionStorage.removeItem("billSnapAccessToken");
+        setUser(null);
+      } finally {
+        setCheckingAuth(false);
+      }
+    }
+    checkAuthentication();
   }, []);
 
-  // Save a new bill to IndexedDB
+  // Save a new receipt to PostgreSQL
   async function handleBillSaved(newBill) {
     try {
-      await saveBill(newBill);
+      const savedBill = await apiRequest("/api/receipts/", {
+        method: "POST",
+        body: JSON.stringify({
+          merchant_name: newBill.merchant_name,
+          bill_date: newBill.bill_date || null,
+          total_amount: newBill.total_amount,
+          category: newBill.category,
+        }),
+      });
+
+      // Keep the image locally for the current session.
+      const billWithImage = {
+        ...savedBill,
+        image: newBill.image,
+      };
 
       setBills((previousBills) => [
-        newBill,
-        ...previousBills
+        billWithImage,
+        ...previousBills,
       ]);
 
       setStorageError("");
     } catch (error) {
-      console.error("Unable to save bill:", error);
-      throw new Error("Could not save this bill on your device.");
+      console.error("Unable to save receipt:", error);
+      throw new Error(error.message || "Could not save this receipt.");
     }
   }
 
   async function handleBillDeleted(billId) {
     try {
-      await deleteBill(billId);
+      await apiRequest(`/api/receipts/${billId}`, {
+        method: "DELETE",
+      });
 
       setBills((previousBills) =>
         previousBills.filter((bill) => bill.id !== billId)
@@ -54,18 +101,53 @@ function App() {
 
       setStorageError("");
     } catch (error) {
-      console.error("Unable to delete bill:", error);
-      setStorageError("Unable to delete this bill. Please try again.");
+      console.error("Unable to delete receipt:", error);
+      setStorageError(error.message || "Unable to delete this receipt. Please try again.");
     }
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem("billSnapAccessToken");
+    setUser(null);
+    setBills([]);
+    setStorageError("");
+  }
+
+  async function handleLogin() {
+    const currentUser = await apiRequest("/api/auth/me");
+    setUser(currentUser);
+  }
+
+  if (checkingAuth) {
+    return (
+      <div className="app-container">
+        <Header />
+        <main className="main-content">
+          <p>Checking your session...</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="app-container">
+        <Header />
+        <main className="main-content">
+          <Auth onLogin={handleLogin} />
+        </main>
+        <footer className="footer">
+          Made for smarter everyday spending.
+        </footer>
+      </div>
+    );
   }
 
   return (
     <div className="app-container">
-
-      <Header />
+      <Header onLogout={handleLogout}/>
 
       <main className="main-content">
-
         <UploadSection onBillSaved={handleBillSaved} />
 
         {storageError && (
@@ -77,20 +159,17 @@ function App() {
         {loadingBills ? (
           <p>Loading your saved bills...</p>
         ) : (
-          <RecentBills 
+          <RecentBills
             bills={bills}
-            onBillDeleted={handleBillDeleted} 
+            onBillDeleted={handleBillDeleted}
           />
         )}
-
       </main>
 
       <footer className="footer">
         Made for smarter everyday spending.
       </footer>
-
     </div>
   );
 }
-
 export default App;

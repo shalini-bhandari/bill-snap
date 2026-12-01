@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-
-const API_URL = `${import.meta.env.VITE_API_BASE_URL}/api/bills/analyze`;
+import { apiRequest } from "../api";
 
 function UploadSection({ onBillSaved }) {
   const galleryInput = useRef(null);
@@ -13,28 +12,6 @@ function UploadSection({ onBillSaved }) {
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const [betaCode, setBetaCode] = useState(
-    () => sessionStorage.getItem("billSnapBetaCode") || ""
-  );
-
-  const [hasBetaAccess, setHasBetaAccess] = useState(
-    () => Boolean(sessionStorage.getItem("billSnapBetaCode"))
-  );
-
-  function handleBetaAccess(event) {
-    event.preventDefault();
-
-    if (!betaCode.trim()) {
-      setError("Please enter your beta access code.");
-      return;
-    }
-
-    sessionStorage.setItem("billSnapBetaCode", betaCode.trim());
-    setBetaCode(betaCode.trim());
-    setHasBetaAccess(true);
-    setError("");
-  }
 
   // Create and clean up the temporary preview URL
   useEffect(() => {
@@ -90,31 +67,13 @@ function UploadSection({ onBillSaved }) {
     formData.append("file", selectedFile);
 
     try {
-      const response = await fetch(API_URL, {
+      const data = await apiRequest("/api/bills/analyze", {
         method: "POST",
-        headers: {
-          "X-Beta-Code": sessionStorage.getItem("billSnapBetaCode") || "" || ""
-        },
-        body: formData
+        body: formData,
       });
 
-      const data = await response.json();
-
-      if (response.status === 401) {
-        sessionStorage.removeItem("billSnapBetaCode");
-        setHasBetaAccess(false);
-
-        throw new Error(
-          "Invalid beta acess code. Please enter the correct code."
-        );
-      }
-      if (!response.ok) {
-        throw new Error(
-          data.detail || "Unable to analyze the image."
-        );
-      }
-
       console.log("Image quality:", data.image_quality);
+
       setAnalysis({
         ...data,
         merchant_name: data.merchant_name ?? "",
@@ -123,9 +82,8 @@ function UploadSection({ onBillSaved }) {
           data.total_amount == null
             ? ""
             : String(data.total_amount),
-        category: data.category ?? ""
+        category: data.category ?? "",
       });
-
     } catch (err) {
       console.error("Bill analysis error:", err);
 
@@ -134,7 +92,6 @@ function UploadSection({ onBillSaved }) {
           ? "Cannot connect to Bill Snap server. Please check that the backend is running."
           : err.message
       );
-
     } finally {
       setAnalyzing(false);
     }
@@ -225,36 +182,6 @@ function UploadSection({ onBillSaved }) {
 
   return (
     <section className="upload-section">
-      {!hasBetaAccess ? (
-    <div className="upload-card">
-      <h2>Welcome to Bill Snap Beta</h2>
-
-      <p className="upload-description">
-        Enter your beta access code to continue.
-      </p>
-
-      <form onSubmit={handleBetaAccess}>
-        <input
-          type="password"
-          placeholder="Enter beta access code"
-          value={betaCode}
-          onChange={(event) => setBetaCode(event.target.value)}
-          autoComplete="off"
-        />
-
-        <button type="submit" className="primary-button">
-          Continue
-        </button>
-      </form>
-
-      {error && (
-        <p className="error-message" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  ) : (
-    <>
       <div className="section-heading">
         <div>
           <p className="eyebrow">GET STARTED</p>
@@ -536,8 +463,6 @@ function UploadSection({ onBillSaved }) {
         hidden
         onChange={handleImageChange}
       />
-    </>
-  )}
     </section>
   );
 }

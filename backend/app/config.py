@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-flash-latest"
     BETA_ACCESS_CODE: str = ""
     DATABASE_URL: str = "postgresql+psycopg://shalini@localhost:5432/bill_snap"
+    JWT_SECRET_KEY: str
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
     FRONTEND_URLS: str = (
         "http://localhost:5173,"
